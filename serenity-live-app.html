@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Serenity - Premium Mental Wellness Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@200;300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Crimson Pro', Georgia, serif;
+            overflow-x: hidden;
+        }
+        .fade-in { animation: fadeIn 0.6s ease-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .slide-in { animation: slideIn 0.4s ease-out; }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        .message { animation: slideIn 0.4s ease-out; }
+    </style>
+</head>
+<body>
+    <!-- Main App Container -->
+    <div id="app"></div>
+
+    <script>
+        // State Management
+        let currentUser = null;
+        let currentPage = 'landing';
+        let messages = [];
+        let currentConversationId = null;
+
+        // Initialize app
+        function init() {
+            // Check if user is logged in
+            const savedUser = localStorage.getItem('serenity_user');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                currentPage = 'dashboard';
+            }
+            render();
+        }
+
+        // Render function
+        function render() {
+            const app = document.getElementById('app');
+            
+            if (!currentUser) {
+                // Not logged in - show public pages
+                if (currentPage === 'landing') {
+                    app.innerHTML = renderLanding();
+                } else if (currentPage === 'login') {
+                    app.innerHTML = renderLogin();
+                } else if (currentPage === 'signup') {
+                    app.innerHTML = renderSignup();
+                }
+            } else {
+                // Logged in - show app
+                if (currentPage === 'dashboard') {
+                    app.innerHTML = renderDashboard();
+                } else if (currentPage === 'chat') {
+                    app.innerHTML = renderChat();
+                } else if (currentPage === 'analytics') {
+                    app.innerHTML = renderAnalytics();
+                } else if (currentPage === 'subscription') {
+                    app.innerHTML = renderSubscription();
+                } else if (currentPage === 'settings') {
+                    app.innerHTML = renderSettings();
+                }
+            }
+        }
+
+        // Navigation functions
+        function navigate(page) {
+            currentPage = page;
+            render();
+            window.scrollTo(0, 0);
+        }
+
+        function logout() {
+            localStorage.removeItem('serenity_user');
+            currentUser = null;
+            currentPage = 'landing';
+            messages = [];
+            render();
+        }
+
+        // Auth functions
+        function handleSignup() {
+            const name = document.getElementById('signup-name').value;
+            const email = document.getElementById('signup-email').value;
+            const password = document.getElementById('signup-password').value;
+
+            if (!name || !email || !password) {
+                alert('Please fill in all fields');
+                return;
+            }
+
+            // Create user (in real app, this would be API call)
+            currentUser = {
+                id: Date.now().toString(),
+                name: name,
+                email: email,
+                plan: 'Trial',
+                status: 'trial',
+                createdAt: new Date().toISOString()
+            };
+
+            localStorage.setItem('serenity_user', JSON.stringify(currentUser));
+            
+            // Initialize first conversation
+            currentConversationId = 'conv_' + Date.now();
+            messages = [{
+                role: 'assistant',
+                content: \`Welcome, \${name}! I'm here to listen and support you on your wellness journey. This is a safe, judgment-free space for reflection and emotional exploration.\\n\\nHow are you feeling today?\`,
+                timestamp: new Date().toISOString()
+            }];
+            localStorage.setItem('serenity_messages', JSON.stringify(messages));
+
+            currentPage = 'chat';
+            render();
+        }
+
+        function handleLogin() {
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+
+            if (!email || !password) {
+                alert('Please enter your credentials');
+                return;
+            }
+
+            // In real app, verify with backend
+            // For demo, create a user
+            currentUser = {
+                id: Date.now().toString(),
+                name: email.split('@')[0],
+                email: email,
+                plan: 'Premium',
+                status: 'active',
+                createdAt: new Date().toISOString()
+            };
+
+            localStorage.setItem('serenity_user', JSON.stringify(currentUser));
+
+            // Load or create messages
+            const savedMessages = localStorage.getItem('serenity_messages');
+            if (savedMessages) {
+                messages = JSON.parse(savedMessages);
+            } else {
+                currentConversationId = 'conv_' + Date.now();
+                messages = [{
+                    role: 'assistant',
+                    content: \`Welcome back, \${currentUser.name}! I'm here to support you. How are you feeling today?\`,
+                    timestamp: new Date().toISOString()
+                }];
+                localStorage.setItem('serenity_messages', JSON.stringify(messages));
+            }
+
+            currentPage = 'dashboard';
+            render();
+        }
+
+        // Chat function
+        async function sendMessage() {
+            const input = document.getElementById('chat-input');
+            const messageText = input.value.trim();
+
+            if (!messageText) return;
+
+            // Add user message
+            messages.push({
+                role: 'user',
+                content: messageText,
+                timestamp: new Date().toISOString()
+            });
+            input.value = '';
+            localStorage.setItem('serenity_messages', JSON.stringify(messages));
+            render();
+
+            // Show loading
+            setTimeout(() => {
+                const chatContainer = document.getElementById('chat-messages');
+                chatContainer.innerHTML += \`
+                    <div class="flex justify-start mb-4">
+                        <div class="bg-white rounded-3xl px-6 py-4 shadow-lg border border-slate-200 max-w-2xl">
+                            <div class="flex gap-1">
+                                <div class="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style="animation-delay: 0ms"></div>
+                                <div class="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style="animation-delay: 150ms"></div>
+                                <div class="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style="animation-delay: 300ms"></div>
+                            </div>
+                        </div>
+                    </div>
+                \`;
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+            }, 100);
+
+            // Simulate AI response
+            setTimeout(() => {
+                const responses = [
+                    "I hear you. It's completely normal to feel that way. Can you tell me more about what's contributing to these feelings?",
+                    "Thank you for sharing that with me. Your feelings are valid. What would help you feel supported right now?",
+                    "I appreciate your openness. It takes courage to express these thoughts. How long have you been feeling this way?",
+                    "That sounds challenging. Remember, it's okay to not be okay sometimes. What coping strategies have helped you in the past?",
+                    "I'm here to listen without judgment. Your well-being matters. Have you considered talking to a professional about this?",
+                    "It's important to acknowledge what you're going through. What's one small thing that might bring you comfort today?",
+                ];
+
+                const response = responses[Math.floor(Math.random() * responses.length)];
+
+                messages.push({
+                    role: 'assistant',
+                    content: response,
+                    timestamp: new Date().toISOString()
+                });
+                localStorage.setItem('serenity_messages', JSON.stringify(messages));
+                render();
+
+                setTimeout(() => {
+                    const chatContainer = document.getElementById('chat-messages');
+                    chatContainer.scrollTop = chatContainer.scrollHeight;
+                }, 100);
+            }, 2000);
+        }
+
+        // Page Renderers
+        function renderLanding() {
+            return \`
+                <div class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 min-h-screen">
+                    <!-- Navigation -->
+                    <nav class="border-b border-slate-800 bg-slate-900/80 backdrop-blur-xl">
+                        <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-2 rounded-xl">
+                                    <svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                                </div>
+                                <span class="text-xl font-light text-white">Serenity</span>
+                            </div>
+                            <div class="flex gap-4">
+                                <button onclick="navigate('login')" class="px-4 py-2 text-slate-300 hover:text-white transition-colors text-sm font-light">
+                                    Sign In
+                                </button>
+                                <button onclick="navigate('signup')" class="bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white px-6 py-2 rounded-xl transition-all text-sm font-light">
+                                    Get Started Free
+                                </button>
+                            </div>
+                        </div>
+                    </nav>
+
+                    <!-- Hero -->
+                    <section class="pt-24 pb-16 px-6 text-center fade-in">
+                        <div class="max-w-4xl mx-auto">
+                            <div class="inline-block mb-6">
+                                <div class="flex items-center gap-2 bg-indigo-500/20 border border-indigo-400/30 rounded-full px-4 py-2">
+                                    <svg class="w-4 h-4 text-indigo-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                    <span class="text-sm text-indigo-200 font-light">Trusted by 50,000+ high achievers worldwide</span>
+                                </div>
+                            </div>
+
+                            <h1 class="text-5xl md:text-7xl font-light text-white mb-6 leading-tight">
+                                Your Mind Deserves<br>
+                                <span class="bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">
+                                    World-Class Care
+                                </span>
+                            </h1>
+                            
+                            <p class="text-xl text-slate-300 font-light mb-10 leading-relaxed max-w-3xl mx-auto">
+                                Premium AI-powered mental wellness companion designed for ambitious individuals who demand excellence in every aspect of their lives.
+                            </p>
+
+                            <button onclick="navigate('signup')" class="bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white px-8 py-4 rounded-2xl text-lg font-light shadow-2xl shadow-indigo-500/50 hover:scale-105 transition-all inline-flex items-center gap-2 mb-6">
+                                Start Your 14-Day Free Trial
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
+                            </button>
+
+                            <p class="text-slate-400 font-light mb-12">No credit card required • Cancel anytime • Start in 30 seconds</p>
+
+                            <!-- Stats -->
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-8 max-w-4xl mx-auto">
+                                <div class="text-center">
+                                    <div class="text-4xl font-light bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent mb-2">50K+</div>
+                                    <div class="text-sm text-slate-400 font-light">Active Members</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-4xl font-light bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent mb-2">98%</div>
+                                    <div class="text-sm text-slate-400 font-light">Satisfaction</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-4xl font-light bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent mb-2">24/7</div>
+                                    <div class="text-sm text-slate-400 font-light">Available</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-4xl font-light bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent mb-2">100%</div>
+                                    <div class="text-sm text-slate-400 font-light">Private</div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Pricing -->
+                    <section class="py-20 px-6">
+                        <div class="max-w-6xl mx-auto">
+                            <h2 class="text-4xl font-light text-white text-center mb-4">Choose Your Path to Wellness</h2>
+                            <p class="text-xl text-slate-400 font-light text-center mb-12">Transparent pricing. No hidden fees.</p>
+                            
+                            <div class="grid md:grid-cols-3 gap-8">
+                                ${renderPricingCard('Essential', 99, false)}
+                                ${renderPricingCard('Premium', 199, true)}
+                                ${renderPricingCard('Executive', 499, false)}
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Footer -->
+                    <footer class="border-t border-slate-800 py-8 px-6 text-center">
+                        <p class="text-slate-400 font-light text-sm">
+                            © 2026 Serenity. All rights reserved. Not a substitute for professional medical advice.
+                        </p>
+                    </footer>
+                </div>
+            \`;
+        }
+
+        function renderPricingCard(name, price, popular) {
+            const features = {
+                'Essential': ['Unlimited conversations', 'Basic mood tracking', 'Mobile & web access', 'Email support'],
+                'Premium': ['Everything in Essential', 'Advanced analytics', 'Priority AI responses', 'Therapist matching', '24/7 support'],
+                'Executive': ['Everything in Premium', 'Dedicated concierge', 'Monthly therapist sessions', 'Family sharing (5)', 'White-glove onboarding']
+            };
+
+            return \`
+                <div class="bg-slate-900/50 border \${popular ? 'border-indigo-500 scale-105 shadow-2xl shadow-indigo-500/20' : 'border-slate-800'} rounded-3xl p-8 relative">
+                    \${popular ? '<div class="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-blue-500 to-indigo-600 text-white px-4 py-1 rounded-full text-sm font-light">Most Popular</div>' : ''}
+                    <h3 class="text-2xl font-light text-white mb-4">\${name}</h3>
+                    <div class="text-5xl font-light text-white mb-6">$\${price}<span class="text-xl text-slate-400">/mo</span></div>
+                    <button onclick="navigate('signup')" class="w-full \${popular ? 'bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white' : 'border border-slate-700 hover:border-slate-600 text-white'} py-4 rounded-2xl mb-6 transition-all text-lg font-light">
+                        Start Free Trial
+                    </button>
+                    <ul class="space-y-3">
+                        \${features[name].map(f => \`
+                            <li class="flex items-start gap-3 text-slate-300 font-light text-sm">
+                                <svg class="w-5 h-5 text-indigo-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                                \${f}
+                            </li>
+                        \`).join('')}
+                    </ul>
+                </div>
+            \`;
+        }
+
+        function renderLogin() {
+            return \`
+                <div class="min-h-screen bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 flex items-center justify-center p-6">
+                    <div class="w-full max-w-md fade-in">
+                        <div class="bg-slate-900/50 backdrop-blur-xl border border-slate-800 rounded-3xl p-8">
+                            <div class="flex items-center gap-3 mb-8 justify-center">
+                                <div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-3 rounded-2xl">
+                                    <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                                </div>
+                                <span class="text-2xl font-light text-white">Serenity</span>
+                            </div>
+
+                            <h2 class="text-3xl font-light text-white mb-2 text-center">Welcome Back</h2>
+                            <p class="text-slate-400 font-light text-center mb-8">Continue your wellness journey</p>
+
+                            <div class="space-y-5">
+                                <div>
+                                    <label class="block text-sm font-light text-slate-300 mb-2">Email</label>
+                                    <input type="email" id="login-email" class="w-full px-4 py-3 bg-slate-800/50 border border-slate-700 rounded-2xl text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors font-light" placeholder="you@example.com">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-light text-slate-300 mb-2">Password</label>
+                                    <input type="password" id="login-password" class="w-full px-4 py-3 bg-slate-800/50 border border-slate-700 rounded-2xl text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors font-light" placeholder="••••••••" onkeypress="if(event.key==='Enter') handleLogin()">
+                                </div>
+
+                                <button onclick="handleLogin()" class="w-full bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white py-3 rounded-2xl transition-all font-light shadow-lg hover:shadow-xl hover:scale-105">
+                                    Sign In
+                                </button>
+                            </div>
+
+                            <p class="mt-6 text-center text-slate-400 font-light text-sm">
+                                Don't have an account? 
+                                <button onclick="navigate('signup')" class="text-indigo-400 hover:text-indigo-300 transition-colors">Sign up</button>
+                            </p>
+
+                            <button onclick="navigate('landing')" class="mt-4 text-center w-full text-slate-500 hover:text-slate-400 text-sm">← Back to home</button>
+                        </div>
+                    </div>
+                </div>
+            \`;
+        }
+
+        function renderSignup() {
+            return \`
+                <div class="min-h-screen bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 flex items-center justify-center p-6">
+                    <div class="w-full max-w-md fade-in">
+                        <div class="bg-slate-900/50 backdrop-blur-xl border border-slate-800 rounded-3xl p-8">
+                            <div class="flex items-center gap-3 mb-8 justify-center">
+                                <div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-3 rounded-2xl">
+                                    <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                                </div>
+                                <span class="text-2xl font-light text-white">Serenity</span>
+                            </div>
+
+                            <h2 class="text-3xl font-light text-white mb-2 text-center">Create Account</h2>
+                            <p class="text-slate-400 font-light text-center mb-8">Start your 14-day free trial</p>
+
+                            <div class="space-y-5">
+                                <div>
+                                    <label class="block text-sm font-light text-slate-300 mb-2">Full Name</label>
+                                    <input type="text" id="signup-name" class="w-full px-4 py-3 bg-slate-800/50 border border-slate-700 rounded-2xl text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors font-light" placeholder="John Doe">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-light text-slate-300 mb-2">Email</label>
+                                    <input type="email" id="signup-email" class="w-full px-4 py-3 bg-slate-800/50 border border-slate-700 rounded-2xl text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors font-light" placeholder="you@example.com">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-light text-slate-300 mb-2">Password</label>
+                                    <input type="password" id="signup-password" class="w-full px-4 py-3 bg-slate-800/50 border border-slate-700 rounded-2xl text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors font-light" placeholder="••••••••" onkeypress="if(event.key==='Enter') handleSignup()">
+                                </div>
+
+                                <button onclick="handleSignup()" class="w-full bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white py-3 rounded-2xl transition-all font-light shadow-lg hover:shadow-xl hover:scale-105">
+                                    Create Account & Start Trial
+                                </button>
+                            </div>
+
+                            <p class="mt-6 text-center text-slate-400 font-light text-sm">
+                                Already have an account? 
+                                <button onclick="navigate('login')" class="text-indigo-400 hover:text-indigo-300 transition-colors">Sign in</button>
+                            </p>
+
+                            <button onclick="navigate('landing')" class="mt-4 text-center w-full text-slate-500 hover:text-slate-400 text-sm">← Back to home</button>
+                        </div>
+                    </div>
+                </div>
+            \`;
+        }
+
+        function renderDashboard() {
+            return \`
+                ${renderAppLayout(\`
+                    <div class="p-8">
+                        <h1 class="text-4xl font-light text-slate-800 mb-2">Welcome back, ${currentUser.name}! 👋</h1>
+                        <p class="text-slate-600 font-light mb-8">Here's your wellness overview</p>
+
+                        <!-- Quick Stats -->
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                            <div class="bg-white rounded-3xl p-6 shadow-lg border border-slate-200">
+                                <div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-3 rounded-2xl w-fit mb-4">
+                                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
+                                </div>
+                                <div class="text-3xl font-light text-slate-800 mb-1">${messages.length}</div>
+                                <div class="text-sm text-slate-500 font-light">Messages Exchanged</div>
+                            </div>
+
+                            <div class="bg-white rounded-3xl p-6 shadow-lg border border-slate-200">
+                                <div class="bg-gradient-to-br from-green-500 to-emerald-600 p-3 rounded-2xl w-fit mb-4">
+                                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                </div>
+                                <div class="text-3xl font-light text-slate-800 mb-1">${Math.floor((new Date() - new Date(currentUser.createdAt)) / (1000 * 60 * 60 * 24))}</div>
+                                <div class="text-sm text-slate-500 font-light">Day Streak</div>
+                            </div>
+
+                            <div class="bg-white rounded-3xl p-6 shadow-lg border border-slate-200">
+                                <div class="bg-gradient-to-br from-purple-500 to-pink-600 p-3 rounded-2xl w-fit mb-4">
+                                    <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                                </div>
+                                <div class="text-3xl font-light text-slate-800 mb-1">${currentUser.plan}</div>
+                                <div class="text-sm text-slate-500 font-light">Current Plan</div>
+                            </div>
+                        </div>
+
+                        <!-- Quick Actions -->
+                        <div class="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-3xl p-8 border border-blue-100">
+                            <h2 class="text-2xl font-light text-slate-800 mb-6">Quick Actions</h2>
+                            <div class="grid md:grid-cols-2 gap-4">
+                                <button onclick="navigate('chat')" class="bg-white hover:bg-slate-50 p-6 rounded-2xl border border-slate-200 transition-all text-left group">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <h3 class="font-light text-slate-800 text-lg">Start Wellness Session</h3>
+                                        <svg class="w-5 h-5 text-blue-500 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
+                                    </div>
+                                    <p class="text-sm text-slate-600 font-light">Continue your conversation</p>
+                                </button>
+
+                                <button onclick="navigate('analytics')" class="bg-white hover:bg-slate-50 p-6 rounded-2xl border border-slate-200 transition-all text-left group">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <h3 class="font-light text-slate-800 text-lg">View Analytics</h3>
+                                        <svg class="w-5 h-5 text-blue-500 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
+                                    </div>
+                                    <p class="text-sm text-slate-600 font-light">Track your mood patterns</p>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                \`)}
+            \`;
+        }
+
+        function renderChat() {
+            setTimeout(() => {
+                const chatContainer = document.getElementById('chat-messages');
+                if (chatContainer) {
+                    chatContainer.scrollTop = chatContainer.scrollHeight;
+                }
+            }, 100);
+
+            return \`
+                ${renderAppLayout(\`
+                    <div class="flex flex-col h-screen">
+                        <!-- Chat Header -->
+                        <div class="bg-white border-b border-slate-200 p-6">
+                            <h1 class="text-2xl font-light text-slate-800">Your Wellness Companion</h1>
+                            <p class="text-slate-500 font-light text-sm">Safe, private, judgment-free support</p>
+                        </div>
+
+                        <!-- Messages -->
+                        <div id="chat-messages" class="flex-1 overflow-y-auto p-6 space-y-4" style="max-height: calc(100vh - 250px);">
+                            ${messages.map(msg => \`
+                                <div class="flex \${msg.role === 'user' ? 'justify-end' : 'justify-start'} message">
+                                    <div class="max-w-2xl rounded-3xl px-6 py-4 \${msg.role === 'user' ? 'bg-gradient-to-r from-indigo-500 to-blue-600 text-white' : 'bg-white text-slate-800 shadow-lg border border-slate-200'}">
+                                        <p class="whitespace-pre-wrap leading-relaxed font-light">\${msg.content}</p>
+                                        <div class="text-xs mt-2 \${msg.role === 'user' ? 'text-indigo-100' : 'text-slate-400'} font-light">
+                                            \${new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                        </div>
+                                    </div>
+                                </div>
+                            \`).join('')}
+                        </div>
+
+                        <!-- Input -->
+                        <div class="bg-white border-t border-slate-200 p-6">
+                            <div class="max-w-4xl mx-auto flex gap-3">
+                                <textarea
+                                    id="chat-input"
+                                    placeholder="Share what's on your mind..."
+                                    class="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 resize-none outline-none focus:border-blue-500 transition-colors font-light"
+                                    rows="1"
+                                    onkeypress="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendMessage(); }"
+                                ></textarea>
+                                <button onclick="sendMessage()" class="bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white p-4 rounded-2xl transition-all shadow-lg hover:scale-105">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                                </button>
+                            </div>
+                            <p class="text-xs text-slate-500 font-light text-center mt-3">
+                                This is a wellness companion, not a replacement for professional therapy. Crisis? Call 988 (US) or your local emergency services.
+                            </p>
+                        </div>
+                    </div>
+                \`)}
+            \`;
+        }
+
+        function renderAnalytics() {
+            return \`
+                ${renderAppLayout(\`
+                    <div class="p-8">
+                        <h1 class="text-3xl font-light text-slate-800 mb-6">Your Wellness Journey</h1>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                            ${renderStatCard('Average Mood', '7.8/10', 'from-pink-500 to-rose-600')}
+                            ${renderStatCard('Sessions', '${messages.length / 2}', 'from-blue-500 to-indigo-600')}
+                            ${renderStatCard('Total Time', '${Math.round(messages.length * 3.5)} min', 'from-purple-500 to-violet-600')}
+                            ${renderStatCard('Streak', '${Math.floor((new Date() - new Date(currentUser.createdAt)) / (1000 * 60 * 60 * 24))} days', 'from-emerald-500 to-green-600')}
+                        </div>
+
+                        <div class="bg-white rounded-3xl p-8 shadow-lg border border-slate-200">
+                            <h2 class="text-2xl font-light text-slate-800 mb-6">Mood Trend (Last 7 Days)</h2>
+                            <div class="h-64 flex items-end gap-2">
+                                ${[7,6,8,7,9,8,7].map((height, idx) => \`
+                                    <div class="flex-1 flex flex-col items-center gap-2">
+                                        <div class="w-full bg-gradient-to-t from-blue-500 to-indigo-400 rounded-t-lg hover:from-blue-600 hover:to-indigo-500 transition-all cursor-pointer" style="height: \${height * 10}%"></div>
+                                        <span class="text-xs text-slate-500 font-light">\${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][idx]}</span>
+                                    </div>
+                                \`).join('')}
+                            </div>
+                        </div>
+                    </div>
+                \`)}
+            \`;
+        }
+
+        function renderStatCard(label, value, gradient) {
+            return \`
+                <div class="bg-white rounded-3xl p-6 shadow-lg border border-slate-200">
+                    <div class="bg-gradient-to-br \${gradient} p-3 rounded-2xl w-fit mb-4">
+                        <svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                    </div>
+                    <div class="text-3xl font-light text-slate-800 mb-1">\${value}</div>
+                    <div class="text-sm text-slate-500 font-light">\${label}</div>
+                </div>
+            \`;
+        }
+
+        function renderSubscription() {
+            return \`
+                ${renderAppLayout(\`
+                    <div class="p-8">
+                        <h1 class="text-3xl font-light text-slate-800 mb-6">Manage Subscription</h1>
+                        
+                        <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 mb-8">
+                            <p class="text-blue-800 font-light">Current Plan: <strong>${currentUser.plan}</strong> • Status: <strong>${currentUser.status}</strong></p>
+                        </div>
+
+                        <div class="grid md:grid-cols-3 gap-6">
+                            ${renderPlanCard('Essential', 99, currentUser.plan === 'Essential')}
+                            ${renderPlanCard('Premium', 199, currentUser.plan === 'Premium')}
+                            ${renderPlanCard('Executive', 499, currentUser.plan === 'Executive')}
+                        </div>
+                    </div>
+                \`)}
+            \`;
+        }
+
+        function renderPlanCard(name, price, isCurrent) {
+            return \`
+                <div class="bg-white border \${isCurrent ? 'border-blue-500' : 'border-slate-200'} rounded-3xl p-6">
+                    <h3 class="text-2xl font-light text-slate-800 mb-2">\${name}</h3>
+                    <div class="text-4xl font-light text-slate-800 mb-6">$\${price}<span class="text-xl text-slate-500">/mo</span></div>
+                    <button class="w-full \${isCurrent ? 'bg-slate-200 cursor-not-allowed' : 'bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700'} text-\${isCurrent ? 'slate-600' : 'white'} py-3 rounded-2xl transition-all font-light" \${isCurrent ? 'disabled' : ''}>
+                        \${isCurrent ? 'Current Plan' : 'Upgrade'}
+                    </button>
+                </div>
+            \`;
+        }
+
+        function renderSettings() {
+            return \`
+                ${renderAppLayout(\`
+                    <div class="p-8">
+                        <h1 class="text-3xl font-light text-slate-800 mb-6">Settings</h1>
+                        
+                        <div class="bg-white rounded-3xl p-8 shadow-lg border border-slate-200 mb-6">
+                            <h2 class="text-xl font-light text-slate-800 mb-4">Account Information</h2>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm text-slate-600 font-light mb-2">Name</label>
+                                    <input type="text" value="${currentUser.name}" class="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl font-light" readonly>
+                                </div>
+                                <div>
+                                    <label class="block text-sm text-slate-600 font-light mb-2">Email</label>
+                                    <input type="email" value="${currentUser.email}" class="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl font-light" readonly>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-3xl p-8 shadow-lg border border-slate-200">
+                            <h2 class="text-xl font-light text-slate-800 mb-4">Privacy & Security</h2>
+                            <div class="space-y-3">
+                                <label class="flex items-center gap-3">
+                                    <input type="checkbox" checked class="rounded">
+                                    <span class="text-slate-700 font-light">Enable conversation history</span>
+                                </label>
+                                <label class="flex items-center gap-3">
+                                    <input type="checkbox" checked class="rounded">
+                                    <span class="text-slate-700 font-light">Share anonymized data for research</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                \`)}
+            \`;
+        }
+
+        function renderAppLayout(content) {
+            return \`
+                <div class="flex h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
+                    <!-- Sidebar -->
+                    <div class="w-64 bg-white border-r border-slate-200 p-6 flex flex-col">
+                        <div class="flex items-center gap-3 mb-8">
+                            <div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-2 rounded-xl">
+                                <svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                            </div>
+                            <span class="text-xl font-light text-slate-800">Serenity</span>
+                        </div>
+
+                        <div class="space-y-2 mb-8 flex-1">
+                            ${renderNavItem('dashboard', 'Dashboard', \`<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>\`)}
+                            ${renderNavItem('chat', 'Companion', \`<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>\`)}
+                            ${renderNavItem('analytics', 'Analytics', \`<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>\`)}
+                            ${renderNavItem('subscription', 'Subscription', \`<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>\`)}
+                            ${renderNavItem('settings', 'Settings', \`<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>\`)}
+                        </div>
+
+                        <div class="border-t border-slate-200 pt-4">
+                            <div class="bg-slate-100 rounded-xl p-4 mb-4">
+                                <div class="text-2xl mb-2">👤</div>
+                                <div class="text-sm font-light text-slate-800">${currentUser.name}</div>
+                                <div class="text-xs text-slate-500 font-light">${currentUser.plan} Plan</div>
+                            </div>
+                            <button onclick="logout()" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition-colors font-light">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                                Logout
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Main Content -->
+                    <div class="flex-1 overflow-y-auto">
+                        ${content}
+                    </div>
+                </div>
+            \`;
+        }
+
+        function renderNavItem(page, label, icon) {
+            const isActive = currentPage === page;
+            return \`
+                <button onclick="navigate('\${page}')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-light \${isActive ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}">
+                    \${icon}
+                    \${label}
+                </button>
+            \`;
+        }
+
+        // Start the app
+        init();
+    </script>
+</body>
+</html>
